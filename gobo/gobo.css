@@ -1,0 +1,44 @@
+/* Gobo: MIT. Set the three variables, or use the React props. */
+
+.gobo {
+  position: relative;
+  overflow: hidden;          /* the clip: the light cannot leave the frame */
+  isolation: isolate;        /* keeps mix-blend-mode inside the component */
+}
+
+.gobo__track {
+  position: relative;
+  height: 100%;
+  min-height: 100%;
+  overflow: auto;            /* the content scrolls; the light does not */
+}
+
+/* Sibling of the track, not a child of it. Inside the scroller the light
+   would land scrollTop away from the pointer and would add its own width
+   to the list's scroll range. */
+.gobo__glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;                /* above the content: the light falls on it */
+  width: var(--gobo-size, 360px);
+  height: var(--gobo-size, 360px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  will-change: transform;
+  mix-blend-mode: screen;
+  background: radial-gradient(
+    circle closest-side,
+    rgba(var(--gobo-color, 255, 214, 170), var(--gobo-intensity, 0.55)) 0%,
+    rgba(var(--gobo-color, 255, 214, 170), calc(var(--gobo-intensity, 0.55) * 0.34)) 38%,
+    rgba(var(--gobo-color, 255, 214, 170), 0) 72%
+  );
+}
+
+/* No pointer yet means no light: no blob in the corner on touch. */
+.gobo[data-gobo-active] .gobo__glow { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gobo__glow { transition: none; }
+}

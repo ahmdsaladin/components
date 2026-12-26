@@ -1,0 +1,13 @@
+/* Halation — a warm light bleed over whatever sits behind it. MIT. */
+.halation {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: var(--halation-blend, screen);
+  opacity: var(--halation-intensity, 0.3);
+  background: rgba(var(--halation-tint, 255, 110, 40), var(--halation-tint-strength, 0.09));
+  -webkit-backdrop-filter: blur(var(--halation-radius, 20px)) brightness(var(--halation-gain, 1.5))
+    contrast(var(--halation-threshold, 3)) saturate(var(--halation-saturate, 1.35));
+  backdrop-filter: blur(var(--halation-radius, 20px)) brightness(var(--halation-gain, 1.5))
+    contrast(var(--halation-threshold, 3)) saturate(var(--halation-saturate, 1.35));
+}

@@ -1,0 +1,30 @@
+/* Curtain: MIT. Set the three variables, or use the React props. */
+
+[data-curtain] {
+  transition:
+    opacity var(--curtain-duration, 600ms) ease var(--curtain-delay, 0ms),
+    transform var(--curtain-duration, 600ms) cubic-bezier(.22, .61, .36, 1) var(--curtain-delay, 0ms);
+}
+
+/* Only a script can arm an element, and only an unrevealed one is hidden. */
+[data-curtain][data-curtain-armed]:not([data-curtain-revealed]) {
+  opacity: 0;
+  transform: translate3d(0, var(--curtain-shift, 24px), 0);
+}
+
+[data-curtain][data-curtain-revealed] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-curtain] { transition: none; }
+}
+
+/* A reveal must never cost you the printed page. */
+@media print {
+  [data-curtain] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

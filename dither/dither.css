@@ -1,0 +1,14 @@
+/* Dither: MIT. The canvas fills its box; position the box yourself. */
+
+[data-dither] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The usual place for it: behind the content of a section. */
+.dither-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
