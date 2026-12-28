@@ -4,7 +4,7 @@ Warm light bleed that reads the frame behind it, so highlights bloom the way fil
 
 Halation is the red halo film gets around a bright highlight: light passes through the emulsion, reflects off the base, and scatters back. On screen it is the difference between a bright rectangle and a light source.
 
-The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), **Halation**, [Gobo](https://ahmdsaladin.vercel.app/components/gobo/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
+The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), **Halation**, [Lantern](https://ahmdsaladin.vercel.app/components/lantern/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
 
 ## What it fixes
 
@@ -78,9 +78,3 @@ Download the pack: https://ahmdsaladin.vercel.app/downloads/halation-pack.zip
 ## Licence
 
 MIT. Use it anywhere, including client work and paid products.
-
-## Files
-
-- `Halation.jsx` — The React component
-- `Halation.tsx` — The same component, typed
-- `halation.css` — The plain HTML stylesheet, driven by the CSS variables

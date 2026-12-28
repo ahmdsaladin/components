@@ -1,11 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import './grain.js';
 
 /**
  * Sift / Grain
  * Film grain that is one noise cell per device pixel, at any zoom, on any screen.
  * MIT. No dependencies.
+ *
+ * The pixel work lives in grain.js, the same file the plain HTML version uses,
+ * so there is one tile generator rather than two that can drift apart. That
+ * import is a side effect on purpose and package.json lists grain.js under
+ * "sideEffects" so a production bundle keeps it.
+ *
+ * This element deliberately does NOT carry data-sift: grain.js paints every
+ * [data-sift] on the page from CSS variables, and if this div were one of them
+ * the two would fight over the same inline styles and the React props would
+ * lose.
  */
 
 const DEFAULTS = {
@@ -20,69 +31,20 @@ const DEFAULTS = {
   spread: 1
 };
 
-function mulberry32(a) {
-  let s = a >>> 0;
-  return function () {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), 1 | t);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const api = () => (typeof window !== 'undefined' ? window.Sift : null);
 
 /**
  * Build the grain tile as a PNG data URL.
- * Pure: same options give the same tile, byte for byte.
- * Call it in the browser for the component, or in Node with a canvas
- * polyfill when you are exporting at print size.
+ * Pure: the same options give the same tile, byte for byte.
+ * Call it in the browser, or in an export pipeline that has a DOM.
  */
 export function renderGrainTile(options = {}) {
-  const { seed, size, tone, tile, spread } = { ...DEFAULTS, ...options };
-  if (typeof document === 'undefined') return null;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = tile;
-  canvas.height = tile;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  const image = ctx.createImageData(tile, tile);
-  const data = image.data;
-  const rand = mulberry32(seed * 2654435761);
-  const cell = Math.max(1, Math.round(size));
-  const mid = 128;
-  const amp = 127.5 * spread;
-
-  for (let y = 0; y < tile; y += cell) {
-    for (let x = 0; x < tile; x += cell) {
-      const base = mid + (rand() - 0.5) * 2 * amp;
-      const r = tone === 'color' ? base + (rand() - 0.5) * 24 : base;
-      const g = base + (tone === 'color' ? (rand() - 0.5) * 24 : 0);
-      const b = tone === 'color' ? base + (rand() - 0.5) * 24 : base;
-      const rc = Math.max(0, Math.min(255, Math.round(r)));
-      const gc = Math.max(0, Math.min(255, Math.round(g)));
-      const bc = Math.max(0, Math.min(255, Math.round(b)));
-      const yEnd = Math.min(tile, y + cell);
-      const xEnd = Math.min(tile, x + cell);
-      for (let py = y; py < yEnd; py++) {
-        let i = (py * tile + x) * 4;
-        for (let px = x; px < xEnd; px++) {
-          data[i] = rc;
-          data[i + 1] = gc;
-          data[i + 2] = bc;
-          data[i + 3] = 255;
-          i += 4;
-        }
-      }
-    }
-  }
-
-  ctx.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/png');
+  const sift = api();
+  if (!sift) return null;
+  return sift.tile({ ...DEFAULTS, ...options });
 }
 
-const KEYFRAMES = 'sift-grain-drift';
+const KEYFRAMES = 'sift-drift';
 
 function ensureKeyframes() {
   if (typeof document === 'undefined') return;
@@ -97,7 +59,7 @@ export default function Grain(props) {
   const opts = { ...DEFAULTS, ...props };
   const { seed, size, tone, intensity, blend, animate, fps, tile, spread, className, style, ...rest } = opts;
 
-  const [url, setUrl] = useState(null);
+  const [paint, setPaint] = useState('none');
   const [dpr, setDpr] = useState(1);
   const [inView, setInView] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -105,40 +67,52 @@ export default function Grain(props) {
 
   useEffect(() => {
     ensureKeyframes();
-    const read = () => setDpr(Math.min(window.devicePixelRatio || 1, 4));
-    read();
-    window.addEventListener('resize', read);
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotion = () => setReduced(mq.matches);
-    onMotion();
-    mq.addEventListener ? mq.addEventListener('change', onMotion) : mq.addListener(onMotion);
-    return () => {
-      window.removeEventListener('resize', read);
-      mq.removeEventListener ? mq.removeEventListener('change', onMotion) : mq.removeListener(onMotion);
-    };
+    const node = host.current;
+    const sift = api();
+    if (!node || !sift || !sift.subscribe) return;
+
+    setDpr(Math.min(window.devicePixelRatio || 1, 4));
+    setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    /* One set of listeners for the whole page, shared with every other grain
+       layer and with the plain-HTML build, instead of three listeners and an
+       observer per instance. */
+    const sub = sift.subscribe({
+      density: () => setDpr(Math.min(window.devicePixelRatio || 1, 4)),
+      motion: still => setReduced(still),
+      visibility: (el, isVisible) => { if (el === node) setInView(isVisible); }
+    });
+    sub.observe(node);
+    return () => sub.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (intensity <= 0) {
-      setUrl(null);
+    const sift = api();
+    if (!sift) {
+      if (typeof console !== 'undefined') {
+        console.error(
+          '[sift] The tile generator is missing: window.Sift is undefined, so no ' +
+            'grain can be drawn. A bundler dropped the side-effect import of ' +
+            'grain.js. Keep "sideEffects" in sift\'s package.json, or load ' +
+            'grain.js yourself before rendering this component.'
+        );
+      }
       return;
     }
-    setUrl(renderGrainTile({ seed, size, tone, tile, spread }));
+    if (intensity <= 0) {
+      setPaint('none');
+      return;
+    }
+    /* The tile itself lives once on the document, as a custom property: a page
+       with forty grain layers would otherwise carry forty copies of a 138KB
+       data URL in its own DOM. */
+    const value = sift.background({ seed, size, tone, tile, spread });
+    setPaint(value);
+    return () => sift.releaseBackground(value);
   }, [seed, size, tone, tile, spread, intensity]);
 
-  useEffect(() => {
-    const node = host.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      entries => entries.forEach(entry => setInView(entry.isIntersecting)),
-      { rootMargin: '120px' }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, []);
-
   const tileCss = tile / dpr;
-  const running = animate && !reduced && inView && url;
+  const running = animate && !reduced && inView && paint !== 'none';
 
   return (
     <div
@@ -152,7 +126,7 @@ export default function Grain(props) {
         zIndex: 1,
         opacity: intensity,
         mixBlendMode: blend,
-        backgroundImage: url ? `url(${url})` : 'none',
+        backgroundImage: paint,
         backgroundRepeat: 'repeat',
         backgroundSize: `${tileCss}px ${tileCss}px`,
         '--sift-tile': `${tileCss}px`,

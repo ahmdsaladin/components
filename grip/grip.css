@@ -1,0 +1,14 @@
+/* Grip: MIT. Two rules and a variable. */
+
+/* A pinned body cannot rubber-band past its own edges, and neither can the
+   document behind it. */
+html[data-grip] {
+  overscroll-behavior: none;
+}
+
+/* Fixed and sticky things are positioned against the viewport, which is exactly
+   the box the scrollbar was taken out of, so they do not move with the body's
+   padding. Mark them and they get the width back. */
+html[data-grip] [data-grip-fixed] {
+  padding-right: var(--grip-gutter, 0px);
+}

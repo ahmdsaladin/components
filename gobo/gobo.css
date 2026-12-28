@@ -42,3 +42,10 @@
 @media (prefers-reduced-motion: reduce) {
   .gobo__glow { transition: none; }
 }
+
+/* The light is decoration and its colour is a blend over the content. In a
+   forced-colours palette the blend is not honoured and the glow paints a
+   translucent disc over the text, so it goes away. */
+@media (forced-colors: active) {
+  .gobo__glow { display: none; }
+}

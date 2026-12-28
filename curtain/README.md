@@ -4,7 +4,7 @@ Reveal on scroll that cannot strand content: it never hides anything a script ca
 
 The content is in the HTML and visible before the script runs. The script only takes it away, and only when it can guarantee giving it back.
 
-The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Gobo](https://ahmdsaladin.vercel.app/components/gobo/), **Curtain**, [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
+The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Lantern](https://ahmdsaladin.vercel.app/components/lantern/), **Curtain**, [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
 
 ## What it fixes
 
@@ -103,10 +103,3 @@ Download the pack: https://ahmdsaladin.vercel.app/downloads/curtain-pack.zip
 ## Licence
 
 MIT. Use it anywhere, including client work and paid products.
-
-## Files
-
-- `Curtain.jsx` — The React component
-- `Curtain.tsx` — The same component, typed
-- `curtain.css` — The plain HTML stylesheet
-- `curtain.js` — The plain HTML script, picks up every [data-curtain]

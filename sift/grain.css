@@ -1,0 +1,38 @@
+/* Sift: MIT. The layer, the drift, and the two preferences that outrank it. */
+
+.sift,
+[data-sift] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: var(--sift-tile, 256px) var(--sift-tile, 256px);
+  opacity: var(--sift-intensity, 0.4);
+  mix-blend-mode: var(--sift-blend, soft-light);
+  animation: sift-drift var(--sift-duration, 667ms) steps(8) infinite;
+}
+
+/* The tile moves by exactly one tile per cycle, so the loop has no seam. */
+@keyframes sift-drift {
+  to {
+    background-position: calc(-1 * var(--sift-tile, 256px)) calc(-1 * var(--sift-tile, 256px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sift,
+  [data-sift] {
+    animation: none;
+  }
+}
+
+/* Grain is decoration. In a forced-colours palette the blend mode is not
+   honoured and a half-transparent noise layer is a wash over the text, so it
+   gets out of the way. */
+@media (forced-colors: active) {
+  .sift,
+  [data-sift] {
+    display: none;
+  }
+}

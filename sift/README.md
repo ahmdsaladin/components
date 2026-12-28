@@ -1,10 +1,10 @@
 # Sift
 
-Film grain that stays one pixel on every screen and in every export, in a single React file with no dependencies.
+Film grain that stays one pixel on every screen and in every export. One file, no dependencies, and it works in plain HTML as well as in React.
 
 One grain cell is one device pixel. It does not stretch when the screen scales, and it does not stretch when a page is exported at 2x.
 
-The rest of the line: **Sift**, [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Gobo](https://ahmdsaladin.vercel.app/components/gobo/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
+The rest of the line: **Sift**, [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Lantern](https://ahmdsaladin.vercel.app/components/lantern/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), [Dither](https://ahmdsaladin.vercel.app/components/dither/). Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
 
 ## What it fixes
 
@@ -20,14 +20,15 @@ Sift draws the tile at device resolution and re-draws it when the ratio changes,
 
 ## The measurement
 
-The same 200x200 region, the same tile, the same seed, the same intensity, rendered at device pixel ratio 1 and 2. The number is high-frequency energy, which is a proxy for how fine the grain actually is.
+A 200x200 box of the same grey, two ways: a noise tile laid out at 200 CSS pixels (the version almost everybody ships) and Sift, both at intensity 1 with no blend mode, so what is measured is the tile itself and nothing else. The number is the mean absolute difference in luminance between horizontally adjacent **device** pixels across that box, read from a lossless screenshot at each device pixel ratio. High numbers mean the grain is still resolving one cell per device pixel; low numbers mean the browser has smeared the cells together.
 
-| Device pixel ratio | A CSS noise tile sized in CSS pixels | Sift |
+| Device pixel ratio | Noise tile sized in CSS pixels | Sift |
 | --- | --- | --- |
-| 1 | 5.20 | 5.20 |
-| 2 | 1.38 | 5.22 |
+| 1 | 85.33 | 85.06 |
+| 2 | 25.31 | 85.17 |
+| 3 | 23.51 | 85.10 |
 
-At 1x the two are the same, as they should be. At 2x the CSS tile loses 73% of its detail while Sift holds at 5.22. On a retina screen, and in any export that renders at 2x, the CSS version is a soft blur where the film should be.
+At 1x the two are the same, as they should be. At 2x the CSS tile loses 70% of its detail and at 3x it loses 72%, while Sift holds at 85. The same numbers come out of the React component bundled for production (85.12, 85.23, 85.18), which is the check that matters: the plain build and the React build are one implementation, so they cannot drift.
 
 The rest of what it does:
 
@@ -35,8 +36,40 @@ The rest of what it does:
 - Drift is a stepped `background-position`, not a per-frame redraw. Nothing runs in an animation frame.
 - Pauses when the layer is off screen, and does not animate at all when the visitor sets `prefers-reduced-motion`.
 - Safe to server render. No `window` access during render.
+- One tile per distinct set of options, cached: two grain layers with the same look share one data URL.
+- Hides itself in forced-colours mode, where a blend mode is not honoured and a translucent noise layer is a wash over the text.
 
-## Use it
+## What it costs a page
+
+A decoration that a page uses a dozen times has to cost the same as one that is used once, and 0.3.0 is the pass that made that true. Forty grain layers on one page, measured before and after:
+
+| | 0.2.0 | 0.3.0 |
+| --- | --- | --- |
+| Resize listeners | 40 | 1 |
+| Intersection observers | 40 | 1 |
+| Tiles rasterised | 1 | 1 |
+| DOM for the page | 5,547,352 bytes | 161,173 bytes |
+
+Two separate costs, both fixed. Every layer used to add its own window resize listener and its own observer, so a page with forty layers paid for forty of each; there is now one of each for the page, shared by every layer and by the React component. And every layer used to carry the tile itself: a 138KB base64 data URL inside its own `style` attribute, which is five and a half megabytes of DOM for forty layers. The picture is identical for every layer that shares a look, so it lives once on the document as a custom property and each element points at it. Same pixels, 3% of the DOM.
+
+The grain measurement is unchanged by any of it: 85.12, 85.23 and 85.18 at device pixel ratios 1, 2 and 3, from the React component bundled for production.
+
+## Use it without React
+
+This is what the templates in the shop need: no build step, no bundler.
+
+```html
+<link rel="stylesheet" href="grain.css" />
+<div class="sift" data-sift
+     style="--sift-seed: 7; --sift-size: 1; --sift-intensity: .4; --sift-blend: soft-light"></div>
+<script src="grain.js"></script>
+```
+
+Put the layer inside a positioned parent, after the content, and give the parent `isolation: isolate` so the blend mode has something to blend against. `grain.js` paints every `[data-sift]` on the page and repaints it when the device pixel ratio changes. `Sift.init(scope)`, `Sift.attach(el)` and `Sift.tile(options)` are the API.
+
+Settings are CSS variables, so a media query or a theme can change them: `--sift-seed`, `--sift-size`, `--sift-tone`, `--sift-tile`, `--sift-spread`, `--sift-intensity`, `--sift-blend`, `--sift-fps`, `--sift-animate` (`false` stops the drift).
+
+## Use it with React
 
 ```jsx
 import Grain from './Grain.jsx';
@@ -66,6 +99,8 @@ The component renders an absolutely positioned layer. Give the parent `position:
 | `spread` | `1` | Noise range. Lower is flatter, higher is harsher |
 | `className`, `style` | | Passed to the layer |
 
+Every prop has a matching CSS variable for the plain build: `--sift-seed`, `--sift-size`, `--sift-tone`, `--sift-tile`, `--sift-spread`, `--sift-intensity`, `--sift-blend`, `--sift-fps`, `--sift-animate`.
+
 ## What it does not do
 
 - **It is a texture, not a fix for banding.** Grain breaks up a banded gradient as a side effect, but you can see it doing it. If the problem is a gradient with steps in it, the answer is a dither, not grain.
@@ -85,8 +120,3 @@ Download the pack: https://ahmdsaladin.vercel.app/downloads/sift-pack.zip
 ## Licence
 
 MIT. Use it anywhere, including client work and paid products.
-
-## Files
-
-- `Grain.jsx` — The React component
-- `Grain.tsx` — The same component, typed

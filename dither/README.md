@@ -4,7 +4,7 @@ A full-bleed gradient drawn by a shader, without the bands a shader always has.
 
 The obvious version of this component fixes a problem Chrome does not have. I built that one first: a plain CSS gradient banding next to a corrected one. Then I measured it, and the premise was false. Chrome's rasteriser already dithers gradients. A CSS gradient from `#000000` to `#262633` over 300px comes out as `0,1,0,1,1,1,1,2,1,2` rather than as clean steps, and a 2D canvas gradient comes out the same way, read from the canvas's own pixel buffer with `getImageData` rather than from a screenshot. The defect only exists once the colour comes from a shader, which is where this component starts. The numbers below are the ones measured after that correction, not before it.
 
-The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Gobo](https://ahmdsaladin.vercel.app/components/gobo/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), **Dither**. Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
+The rest of the line: [Sift](https://ahmdsaladin.vercel.app/components/sift/), [Halation](https://ahmdsaladin.vercel.app/components/halation/), [Lantern](https://ahmdsaladin.vercel.app/components/lantern/), [Curtain](https://ahmdsaladin.vercel.app/components/curtain/), **Dither**. Each one fixes something a competent developer has already tried and got wrong, and each one carries the measurement that shows it.
 
 ## What it fixes
 
@@ -32,6 +32,14 @@ For reference, the same gradient as a CSS `linear-gradient` on the same page mea
 
 One caveat about the demo, and it is the honest one: a single level out of 255 does not survive a screenshot. The demo page therefore ends with a strip showing the middle 60 rows of both canvases with the contrast stretched to the full range. That strip is the only place the difference is visible in a still image. At 1:1 on a screen you see the steps, and you do not see the noise.
 
+## Why the renderer import is declared as a side effect
+
+`Dither.jsx` works by importing `dither.js` for its side effect: that file is what puts `window.Dither` on the page. A package whose `sideEffects` field lists only `*.css` is telling the bundler that every other file is pure, so a production build is free to delete that import. The component then renders a canvas that nothing ever draws on, and nothing throws: the page is simply blank where the gradient should be.
+
+That was true of 0.1.1. Measured, not guessed: bundling the published 0.1.1 with esbuild in production mode produced a bundle containing none of the shader source, `window.Dither` undefined, and a 300x150 canvas with every pixel at 0. The same bundle with 0.2.0 keeps the shader, and the canvas measures 59 distinct levels with a biggest row-to-row jump of 0.33.
+
+`package.json` now declares `"sideEffects": ["*.css", "./dither.js"]`. If you ever see the console error `[dither] The renderer is missing`, a bundler has dropped that import anyway and the message names the cause.
+
 ## Use it
 
 ```html
@@ -45,7 +53,7 @@ One caveat about the demo, and it is the honest one: a single level out of 255 d
 "></canvas>
 ```
 
-`dither.js` picks up every `[data-dither]` on the page and redraws on resize.
+`dither.js` picks up every `[data-dither]` on the page and redraws on resize. `Dither.attach(el)`, `Dither.draw(el)`, `Dither.detach(el)` and `Dither.measure(el)` are the API; `detach` disconnects the resize observer so an unmounted component leaves nothing behind.
 
 With React:
 
@@ -92,10 +100,3 @@ Download the pack: https://ahmdsaladin.vercel.app/downloads/dither-pack.zip
 ## Licence
 
 MIT. Use it anywhere, including client work and paid products.
-
-## Files
-
-- `Dither.jsx` — The React component; imports dither.js
-- `Dither.tsx` — The same component, typed
-- `dither.js` — The shader, picks up every [data-dither]
-- `dither.css` — The stylesheet the canvas needs

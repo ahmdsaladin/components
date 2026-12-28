@@ -1,0 +1,94 @@
+/* Proof: MIT. Paper, and the landing point of an in-page link. */
+
+:root {
+  --proof-header: 0px;
+  --proof-gap: 12px;
+}
+
+/* An in-page link scrolls its target to the top of the scrollport, which is
+   exactly where a sticky header is sitting. This is the one line that fixes
+   every anchor on the page at once, and it follows the measured header height
+   instead of a number somebody guessed once. */
+html {
+  scroll-padding-top: calc(var(--proof-header) + var(--proof-gap));
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  /* Paper is white and ink is dark, whatever the screen theme is. The theme is
+     a choice about light; a page has none. */
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-color: #9a9a9a !important;
+  }
+
+  /* Anything that carries meaning in its colour opts out and prints as it
+     looks on screen. */
+  [data-proof-colour],
+  [data-proof-colour] * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Screen furniture is not paper furniture. */
+  [data-proof-hide],
+  nav[data-proof-hide] {
+    display: none !important;
+  }
+
+  [data-proof-header] {
+    position: static !important;
+  }
+
+  /* A link that leaves the page is unclickable on paper. */
+  [data-proof-links] a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 90%;
+    word-break: break-all;
+    color: #444 !important;
+  }
+
+  /* Nothing worth reading should be cut in half by a page boundary. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  img,
+  figure,
+  pre,
+  blockquote,
+  table,
+  [data-proof-keep] {
+    break-inside: avoid;
+  }
+
+  /* A table that runs over a page keeps its column names. */
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  img {
+    break-inside: avoid;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}

@@ -1,0 +1,38 @@
+/* Rim: a focus ring that cannot be clipped and cannot disappear. MIT. */
+
+:root {
+  --rim-colour: #7cc4ff;
+  --rim-width: 2px;
+  --rim-offset: 3px;
+}
+
+/* An outline, not a box-shadow. A shadow is a paint effect: a forced-colours
+   palette drops it, and a clipping ancestor cuts it. An outline is kept, and
+   the system is allowed to recolour it. */
+[data-rim] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+[data-rim]:focus-visible {
+  outline: var(--rim-width) solid var(--rim-colour);
+  outline-offset: var(--rim-offset);
+}
+
+/* The ring has nowhere to go: the element sits against the edge of something
+   that clips. Draw it inside the element instead, where nothing can cut it. */
+[data-rim] :is(a, button, input, select, textarea, summary, [tabindex])[data-rim-inset]:focus-visible {
+  outline-offset: calc(-1 * (var(--rim-width) + 2px));
+}
+
+@media (forced-colors: active) {
+  /* Named explicitly rather than left to the browser, so the ring is a system
+     highlight colour even where the palette is applied by the page. */
+  [data-rim] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+  [data-rim]:focus-visible {
+    outline-color: Highlight;
+    outline-style: solid;
+  }
+}
+
+@media print {
+  [data-rim] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: none;
+  }
+}

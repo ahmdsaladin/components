@@ -77,10 +77,18 @@
     return { w: w, h: h };
   }
 
+  var warned = false;
+
   function compile(gl, type, src) {
     var s = gl.createShader(type);
     gl.shaderSource(s, src);
     gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !warned) {
+      warned = true;
+      if (typeof console !== 'undefined') {
+        console.warn('[dither] shader did not compile, falling back to the 2D gradient', gl.getShaderInfoLog(s));
+      }
+    }
     return s;
   }
 
@@ -207,15 +215,29 @@
     canvas.setAttribute('data-dither-ready', '');
     draw(canvas);
     if (typeof ResizeObserver === 'function') {
-      var last = '';
-      new ResizeObserver(function () {
+      var last = Math.round(canvas.getBoundingClientRect().width) + 'x' +
+        Math.round(canvas.getBoundingClientRect().height);
+      var observer = new ResizeObserver(function () {
         var r = canvas.getBoundingClientRect();
         var key = Math.round(r.width) + 'x' + Math.round(r.height);
         if (key === last) return;
         last = key;
         draw(canvas);
-      }).observe(canvas);
+      });
+      observer.observe(canvas);
+      canvas.__ditherRO = observer;
     }
+    return canvas;
+  }
+
+  /* Unmounting a component must not leave an observer on a node that is gone. */
+  function detach(canvas) {
+    if (!canvas) return canvas;
+    if (canvas.__ditherRO) {
+      canvas.__ditherRO.disconnect();
+      canvas.__ditherRO = null;
+    }
+    canvas.removeAttribute('data-dither-ready');
     return canvas;
   }
 
@@ -225,7 +247,7 @@
     return list.length;
   }
 
-  root.Dither = { attach: attach, init: init, draw: draw, measure: measure };
+  root.Dither = { attach: attach, detach: detach, init: init, draw: draw, measure: measure };
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

@@ -1,4 +1,4 @@
-/* Halation — a warm light bleed over whatever sits behind it. MIT. */
+/* Halation: a warm light bleed over whatever sits behind it. MIT. */
 .halation {
   position: absolute;
   inset: 0;
@@ -10,4 +10,20 @@
     contrast(var(--halation-threshold, 3)) saturate(var(--halation-saturate, 1.35));
   backdrop-filter: blur(var(--halation-radius, 20px)) brightness(var(--halation-gain, 1.5))
     contrast(var(--halation-threshold, 3)) saturate(var(--halation-saturate, 1.35));
+}
+
+/* Without a backdrop filter the layer is not a bleed, it is a flat tint over
+   the whole frame: the colour with none of the light. Draw nothing instead. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .halation {
+    display: none;
+  }
+}
+
+/* A forced-colours palette replaces every colour and ignores blend modes, so
+   the same flat wash is the only thing left. Get out of the way. */
+@media (forced-colors: active) {
+  .halation {
+    display: none;
+  }
 }

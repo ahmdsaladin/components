@@ -100,10 +100,3 @@ Download the pack: https://ahmdsaladin.vercel.app/downloads/gobo-pack.zip
 ## Licence
 
 MIT. Use it anywhere, including client work and paid products.
-
-## Files
-
-- `Gobo.jsx` — The React component
-- `Gobo.tsx` — The same component, typed
-- `gobo.js` — The plain HTML script, picks up every [data-gobo]
-- `gobo.css` — The plain HTML stylesheet
