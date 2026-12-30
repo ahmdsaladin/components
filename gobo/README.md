@@ -42,6 +42,16 @@ And the second symptom, measured at 390px wide: the usual version adds a horizon
 
 The third case in the demo is the other common way to try to fix this: take the light out of the scroll by making it `position: fixed`. Nothing clips it then, so it paints wherever the viewport puts it. Measured on the same page: 160px of light painted outside the frame, over the card's own header and the page around it. A strip 8px above the frame's top edge averaged 47.3 luminance with the fixed light, against 18.0 and 16.0 on the two cards whose light stayed inside. `overflow: hidden` does not clip a fixed child unless an ancestor creates a containing block for it.
 
+## What it costs a page
+
+A light that a page uses forty times is still one pointer. Measured with forty cards on one page, before and after 0.3.0:
+
+| | 0.2.0 | 0.3.0 |
+| --- | --- | --- |
+| Pointer listeners added by Gobo | 120 | 4 |
+
+(Counts exclude the twelve the React root itself installs.) Every card used to bring a `pointermove`, a `pointerdown` and a `pointerleave` of its own. Now the document has one of each, and the card under the pointer is found from the event target. The behaviour is unchanged: the light lands on the pointer to the pixel, and it disappears when the pointer leaves the card or the window.
+
 ## Use it
 
 ```html

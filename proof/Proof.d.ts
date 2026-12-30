@@ -10,6 +10,8 @@ export interface ProofApi {
   measure(selector?: string): number;
   /** The published number, in px. */
   headerHeight(): number;
+  /** Share the page's resize listener. Returns an unsubscribe. */
+  subscribe(fn: () => void): { unsubscribe(): void };
 }
 
 declare global {

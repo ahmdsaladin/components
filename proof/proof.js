@@ -28,21 +28,53 @@
     return Math.round(tallest);
   }
 
+  /* One resize listener for the page, however many components are mounted.
+     The React component subscribes here instead of adding its own. */
+  var subscribers = [];
+  var listening = false;
+
+  function notify() {
+    for (var i = 0; i < subscribers.length; i++) subscribers[i]();
+  }
+
+  function listen() {
+    if (listening || typeof root.addEventListener !== 'function') return;
+    root.addEventListener('resize', notify);
+    root.addEventListener('orientationchange', notify);
+    listening = true;
+  }
+
+  function unlisten() {
+    if (!listening || subscribers.length) return;
+    root.removeEventListener('resize', notify);
+    root.removeEventListener('orientationchange', notify);
+    listening = false;
+  }
+
+  function subscribe(fn) {
+    subscribers.push(fn);
+    listen();
+    return {
+      unsubscribe: function () {
+        var at = subscribers.indexOf(fn);
+        if (at > -1) subscribers.splice(at, 1);
+        unlisten();
+      }
+    };
+  }
+
+  function schedule() {
+    if (queued) return;
+    queued = root.requestAnimationFrame
+      ? root.requestAnimationFrame(function () { measure(); })
+      : setTimeout(function () { measure(); }, 16);
+  }
+
   function measure(selector) {
     queued = 0;
     var h = tallestHeader(selector);
     document.documentElement.style.setProperty(VAR, h + 'px');
     return h;
-  }
-
-  function schedule() {
-    if (queued) return;
-    /* Both schedulers pass their own argument to the callback: a frame
-       timestamp, or nothing. measure() takes a selector, so wrap it rather
-       than letting a number arrive where a selector belongs. */
-    queued = root.requestAnimationFrame
-      ? root.requestAnimationFrame(function () { measure(); })
-      : setTimeout(function () { measure(); }, 16);
   }
 
   function headerHeight() {
@@ -52,10 +84,10 @@
 
   function init() {
     measure();
-    root.addEventListener('resize', schedule);
-    root.addEventListener('orientationchange', schedule);
+    subscribe(function () { measure(); });
     /* A header can change height without the window changing size: a font
-       loading, a menu collapsing, a banner appearing. */
+       loading, a menu collapsing, a banner appearing. One observer covers
+       every header on the page. */
     if (typeof root.ResizeObserver === 'function') {
       var ro = new root.ResizeObserver(schedule);
       var els = document.querySelectorAll('[data-proof-header]');
@@ -64,7 +96,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
   }
 
-  root.Proof = { measure: measure, headerHeight: headerHeight };
+  root.Proof = { measure: measure, headerHeight: headerHeight, subscribe: subscribe };
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

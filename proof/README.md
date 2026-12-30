@@ -12,6 +12,17 @@ Two things that share a cause: the page assuming it is being looked at on a scre
 
 **Landing on an anchor.** An in-page link scrolls its target to the top of the scrollport, which is exactly where a sticky header sits. Every anchor on the site then hides the heading it was supposed to reveal, and the usual fix is a per-target `scroll-margin-top` that somebody has to remember to add, and then update when the header changes height. Measured on the demo with a 64px bar: the heading lands **64px above the bar's bottom edge**, behind the bar, without the fix, and **12px below** it with it. The 12px is a variable you can set.
 
+## What it costs a page
+
+The component measures, so it has to listen for the things that change a measurement. With forty of them mounted, before and after 0.1.1:
+
+| | 0.1.0 | 0.1.1 |
+| --- | --- | --- |
+| Resize listeners added by Proof | 40 | 1 |
+| Resize observers | 1 | 1 |
+
+One listener for the page and one observer for every header on it, shared by every mounted component and by the plain-HTML build. The anchor measurement is unchanged: the heading still lands 12px below a 64px bar.
+
 ## Use it without React
 
 ```html

@@ -1,9 +1,16 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import './gobo.js';
 
 /* Gobo: a pointer-follow light that stays inside its frame.
-   MIT. No dependencies. Needs gobo.css. */
+   MIT. No dependencies. Needs gobo.css.
+
+   The pointer handling lives in gobo.js, the same file the plain HTML version
+   uses, so there is one implementation and one set of listeners for the page
+   rather than three listeners per light. That import is a side effect on
+   purpose and package.json lists gobo.js under "sideEffects" so a production
+   bundle keeps it. */
 
 export default function Gobo({
   children,
@@ -19,55 +26,19 @@ export default function Gobo({
   useEffect(() => {
     const el = frame.current;
     if (!el) return;
-    const glow = el.querySelector('[data-gobo-glow]');
-    if (!glow) return;
-
-    let queued = 0;
-    let clientX = 0;
-    let clientY = 0;
-    let seen = false;
-
-    const paint = () => {
-      queued = 0;
-      // The light is a child of the frame, so the frame's box is the whole
-      // coordinate system. No scroll position to account for.
-      const box = el.getBoundingClientRect();
-      const x = clientX - box.left - el.clientLeft;
-      const y = clientY - box.top - el.clientTop;
-      glow.style.transform =
-        `translate3d(calc(${x}px - 50%), calc(${y}px - 50%), 0)`;
-    };
-
-    const schedule = () => {
-      if (!queued) queued = requestAnimationFrame(paint);
-    };
-
-    const follow = (event) => {
-      if (event.pointerType === 'touch') return;
-      clientX = event.clientX;
-      clientY = event.clientY;
-      if (!seen) {
-        seen = true;
-        el.setAttribute('data-gobo-active', '');
+    const api = typeof window !== 'undefined' ? window.Gobo : null;
+    if (!api) {
+      if (typeof console !== 'undefined') {
+        console.error(
+          '[gobo] The pointer handling is missing: window.Gobo is undefined. A ' +
+            'bundler dropped the side-effect import of gobo.js. Keep ' +
+            '"sideEffects" in gobo\'s package.json, or load gobo.js yourself.'
+        );
       }
-      schedule();
-    };
-
-    const hide = (event) => {
-      if (event.pointerType === 'touch') return;
-      el.removeAttribute('data-gobo-active');
-    };
-
-    el.addEventListener('pointermove', follow, { passive: true });
-    el.addEventListener('pointerdown', follow, { passive: true });
-    el.addEventListener('pointerleave', hide, { passive: true });
-
-    return () => {
-      el.removeEventListener('pointermove', follow);
-      el.removeEventListener('pointerdown', follow);
-      el.removeEventListener('pointerleave', hide);
-      if (queued) cancelAnimationFrame(queued);
-    };
+      return;
+    }
+    api.attach(el);
+    return () => api.detach(el);
   }, []);
 
   const vars = {};
@@ -79,6 +50,7 @@ export default function Gobo({
     <div
       ref={frame}
       className={`gobo ${className}`.trim()}
+      data-gobo=""
       style={{ ...vars, ...style }}
       {...rest}
     >

@@ -1,9 +1,15 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import './curtain.js';
 
 /* Curtain: reveal on scroll that cannot strand content.
-   MIT. No dependencies. Needs curtain.css. */
+   MIT. No dependencies. Needs curtain.css.
+
+   The reveal lives in curtain.js, the same file the plain HTML version uses, so
+   there is one implementation rather than two that can drift. That import is a
+   side effect on purpose and package.json lists curtain.js under "sideEffects"
+   so a production bundle keeps it. */
 
 export default function Curtain({
   children,
@@ -19,71 +25,20 @@ export default function Curtain({
   useEffect(() => {
     const node = el.current;
     if (!node) return;
-
-    const reduced =
-      typeof matchMedia === 'function' &&
-      matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || typeof IntersectionObserver !== 'function') return;
-
-    let scroller = node.parentElement;
-    while (scroller && scroller !== document.body && scroller !== document.documentElement) {
-      const oy = getComputedStyle(scroller).overflowY;
-      if (oy === 'auto' || oy === 'scroll') break;
-      scroller = scroller.parentElement;
-    }
-    if (scroller === document.body || scroller === document.documentElement) scroller = null;
-
-    const edge = () =>
-      scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
-
-    // Already on screen: reveal it and never hide it.
-    if (node.getBoundingClientRect().top < edge()) {
-      node.setAttribute('data-curtain-revealed', '');
+    const api = typeof window !== 'undefined' ? window.Curtain : null;
+    if (!api) {
+      if (typeof console !== 'undefined') {
+        console.error(
+          '[curtain] The reveal is missing: window.Curtain is undefined. A ' +
+            'bundler dropped the side-effect import of curtain.js. Keep ' +
+            '"sideEffects" in curtain\'s package.json, or load curtain.js ' +
+            'yourself before rendering this component.'
+        );
+      }
       return;
     }
-
-    let ticking = 0;
-    let observer = null;
-    const host = scroller || window;
-
-    const stop = () => {
-      if (observer) { observer.disconnect(); observer = null; }
-      host.removeEventListener('scroll', onScroll);
-    };
-
-    const show = () => {
-      if (node.hasAttribute('data-curtain-revealed')) return;
-      node.setAttribute('data-curtain-revealed', '');
-      stop();
-    };
-
-    // Second path to the same outcome, in case the observer is ever missed.
-    const check = () => {
-      ticking = 0;
-      if (node.getBoundingClientRect().top < edge()) show();
-    };
-
-    const onScroll = () => {
-      if (!ticking) ticking = requestAnimationFrame(check);
-    };
-
-    node.setAttribute('data-curtain-armed', '');
-
-    observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) { show(); break; }
-        }
-      },
-      { root: scroller, rootMargin: '0px 0px -8% 0px', threshold: 0 }
-    );
-    observer.observe(node);
-    host.addEventListener('scroll', onScroll, { passive: true });
-
-    return () => {
-      stop();
-      if (ticking) cancelAnimationFrame(ticking);
-    };
+    api.attach(node);
+    return () => api.detach(node);
   }, []);
 
   const vars = {};

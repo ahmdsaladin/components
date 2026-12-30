@@ -51,6 +51,17 @@ With scripts off, the second card is a blank panel: 640 bright pixels in its fra
 
 Under emulated `prefers-reduced-motion: reduce`, the second card still carries a 600ms transition and still slides its content in. Curtain never arms, so nothing is hidden and there is nothing to animate: every block is at 0s from the first frame.
 
+## What it costs a page
+
+A reveal that a page uses forty times has to cost the same as one used once. Measured with forty reveals on one page, before and after 0.3.0:
+
+| | 0.2.0 | 0.3.0 |
+| --- | --- | --- |
+| Intersection observers | 36 | 1 |
+| Scroll listeners | 36 | 1 |
+
+(The counts exclude one scroll listener the page itself already had.) Every element used to bring its own observer and its own scroll listener; both now belong to the scrolling root, and every reveal on that root shares them. Elements already on screen when the script runs never create anything at all. The behaviour is unchanged: with forty blocks, all forty end up revealed and none is left at zero opacity, in both versions.
+
 ## Use it
 
 ```html

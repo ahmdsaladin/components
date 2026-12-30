@@ -27,8 +27,75 @@
     return null;
   }
 
+  /* One observer and one scroll listener per scrolling root, not per element.
+     A page with forty reveals used to carry forty of each; nothing about a
+     reveal needs its own. */
+  var groups = [];
+
+  function groupFor(scroller) {
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].scroller === scroller) return groups[i];
+    }
+    var group = {
+      scroller: scroller,
+      host: scroller || root,
+      elements: [],
+      observer: null,
+      ticking: 0
+    };
+
+    if (typeof IntersectionObserver === 'function') {
+      group.observer = new IntersectionObserver(function (entries) {
+        for (var j = 0; j < entries.length; j++) {
+          if (entries[j].isIntersecting) reveal(entries[j].target, group);
+        }
+      }, { root: scroller, rootMargin: '0px 0px -8% 0px', threshold: 0 });
+    }
+
+    group.onScroll = function () {
+      if (group.ticking) return;
+      group.ticking = root.requestAnimationFrame(function () {
+        group.ticking = 0;
+        var edge = edgeOf(group);
+        for (var k = group.elements.length - 1; k >= 0; k--) {
+          var el = group.elements[k];
+          if (el.getBoundingClientRect().top < edge) reveal(el, group);
+        }
+      });
+    };
+
+    group.host.addEventListener('scroll', group.onScroll, { passive: true });
+    groups.push(group);
+    return group;
+  }
+
+  function edgeOf(group) {
+    return group.scroller
+      ? group.scroller.getBoundingClientRect().bottom
+      : root.innerHeight;
+  }
+
+  function releaseIfIdle(group) {
+    if (group.elements.length) return;
+    if (group.observer) group.observer.disconnect();
+    group.host.removeEventListener('scroll', group.onScroll);
+    if (group.ticking) root.cancelAnimationFrame(group.ticking);
+    var at = groups.indexOf(group);
+    if (at > -1) groups.splice(at, 1);
+  }
+
+  function reveal(el, group) {
+    if (el.hasAttribute(REVEALED)) return;
+    el.setAttribute(REVEALED, '');
+    var at = group.elements.indexOf(el);
+    if (at > -1) group.elements.splice(at, 1);
+    if (group.observer) group.observer.unobserve(el);
+    el.__curtainGroup = null;
+    releaseIfIdle(group);
+  }
+
   function attach(el) {
-    if (el.hasAttribute('data-curtain-ready')) return el;
+    if (!el || el.hasAttribute('data-curtain-ready')) return el;
     el.setAttribute('data-curtain-ready', '');
 
     /* No observer, or the visitor asked for less motion: leave the content
@@ -37,54 +104,36 @@
 
     var scroller = scrollParent(el);
 
-    function edge() {
-      return scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
-    }
-
     /* Already on screen at load. Reveal it and never hide it: the most common
-       way to strand content is to arm something the visitor can already see. */
-    if (el.getBoundingClientRect().top < edge()) {
+       way to strand content is to arm something the visitor can already see.
+       This happens before a group exists, so an element that needs nothing from
+       the page does not create anything on it. */
+    var edge = scroller ? scroller.getBoundingClientRect().bottom : root.innerHeight;
+    if (el.getBoundingClientRect().top < edge) {
       el.setAttribute(REVEALED, '');
       return el;
     }
 
-    var ticking = 0;
-    var observer = null;
-    var host = scroller || window;
-
-    function stop() {
-      if (observer) { observer.disconnect(); observer = null; }
-      host.removeEventListener('scroll', onScroll);
-    }
-
-    function show() {
-      if (el.hasAttribute(REVEALED)) return;
-      el.setAttribute(REVEALED, '');
-      stop();
-    }
-
-    /* Second path to the same outcome. If the observer is ever missed, a plain
-       rectangle check on scroll still reveals it. */
-    function check() {
-      ticking = 0;
-      if (el.getBoundingClientRect().top < edge()) show();
-    }
-
-    function onScroll() {
-      if (!ticking) ticking = requestAnimationFrame(check);
-    }
-
+    var group = groupFor(scroller);
     el.setAttribute(ARMED, '');
+    group.elements.push(el);
+    el.__curtainGroup = group;
+    if (group.observer) group.observer.observe(el);
+    return el;
+  }
 
-    observer = new IntersectionObserver(function (entries) {
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].isIntersecting) { show(); break; }
-      }
-    }, { root: scroller, rootMargin: '0px 0px -8% 0px', threshold: 0 });
-
-    observer.observe(el);
-    host.addEventListener('scroll', onScroll, { passive: true });
-
+  function detach(el) {
+    if (!el) return el;
+    var group = el.__curtainGroup;
+    if (group) {
+      var at = group.elements.indexOf(el);
+      if (at > -1) group.elements.splice(at, 1);
+      if (group.observer) group.observer.unobserve(el);
+      releaseIfIdle(group);
+    }
+    el.__curtainGroup = null;
+    el.removeAttribute('data-curtain-ready');
+    el.removeAttribute(ARMED);
     return el;
   }
 
@@ -94,7 +143,7 @@
     return els.length;
   }
 
-  root.Curtain = { attach: attach, init: init };
+  root.Curtain = { attach: attach, detach: detach, init: init };
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

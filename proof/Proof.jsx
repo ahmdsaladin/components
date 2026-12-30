@@ -24,9 +24,10 @@ export default function Proof({ headerSelector = '[data-proof-header]' }) {
       return;
     }
     api.measure(headerSelector);
-    const onResize = () => api.measure(headerSelector);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    /* One resize listener for the page, shared with every other mounted
+       component and with the plain-HTML build. */
+    const sub = api.subscribe(() => api.measure(headerSelector));
+    return () => sub.unsubscribe();
   }, [headerSelector]);
 
   return null;
